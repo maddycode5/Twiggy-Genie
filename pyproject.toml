@@ -1,0 +1,15 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["backend", "."]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+exclude = ["backend/alembic/versions", "frontend/node_modules", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "mcp_server", "agent", "evals"]
