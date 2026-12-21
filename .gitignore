@@ -1,0 +1,92 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+.hypothesis/
+.tox/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+*.tsbuildinfo
+.vite/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+credentials.json
+service-account*.json
+
+# Databases / Local Runtime Data
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+postgres-data/
+postgres_data/
+pgdata/
+
+# Evaluation Reports
+evals/reports/*
+!evals/reports/.gitkeep
+!evals/reports/final_audit_local_40.md
+!evals/reports/final_mixed_verified_40.md
+!evals/reports/hidden_regression_final_audit_predeploy.md
+*.checkpoint.jsonl
+
+# Test Artifacts
+test-results/
+playwright-report/
+
+# Docker
+docker-compose.override.yml
+
+# Deployment Platform Local Files
+.vercel/
+.railway/
+.netlify/
+
+# Logs and Temporary Files
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.log
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
