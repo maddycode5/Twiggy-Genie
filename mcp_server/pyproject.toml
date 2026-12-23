@@ -1,0 +1,9 @@
+[project]
+name = "twiggy-genie-mcp-server"
+version = "0.1.0"
+description = "Twiggy Genie remote MCP server (Streamable HTTP, Phase 9)"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.6.0,<2.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+]
