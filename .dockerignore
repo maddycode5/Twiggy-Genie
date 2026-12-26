@@ -1,0 +1,35 @@
+# Root Docker build context exclusions (backend/Dockerfile builds with context: .)
+.git/
+.github/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Never bake local secrets or reports into container images
+.env
+.env.*
+!.env.example
+evals/reports/*
+!evals/reports/.gitkeep
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Frontend artifacts not needed in backend container
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# Local test & IDE noise
+test-results/
+playwright-report/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
