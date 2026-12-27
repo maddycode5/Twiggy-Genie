@@ -3,7 +3,7 @@ set -eu
 
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
   echo "[startup] Running Alembic migrations..."
-  alembic -c backend/alembic.ini upgrade head
+  (cd backend && alembic upgrade head)
 fi
 
 if [ "${RUN_SEED:-false}" = "true" ]; then
