@@ -126,7 +126,7 @@ npm --prefix frontend run dev
 ```powershell
 # Lint, tests, and frontend checks
 .\.venv\Scripts\ruff.exe check backend mcp_server agent tests scripts/mcp_smoke_test.py
-.\.venv\Scripts\pytest.exe tests/unit tests/mcp_contract tests/integration -q![alt text](image.png)
+.\.venv\Scripts\pytest.exe tests/unit tests/mcp_contract tests/integration -q
 npm --prefix frontend run typecheck; npm --prefix frontend run build
 
 # Live production smoke test (zero LLM quota consumed)
