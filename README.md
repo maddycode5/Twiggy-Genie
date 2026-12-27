@@ -144,14 +144,12 @@ npm --prefix frontend run typecheck; npm --prefix frontend run build
 
 ## Known Limitations
 
-- **Single-instance in-memory state:** Live chat SSE replay buffers (`StreamSessionRegistry`) and the Gemini RPM/TPM file-lock limiter assume `1` backend replica (or sticky sessions) unless backed by Redis.
-- **In-memory JWKS cache:** Supabase JWKS keys are cached in process memory for 5 minutes per worker.
-- **Cross-region DB hop:** Railway runs in `iad` (US East) while Supabase PostgreSQL runs in `eu-west-1` (Ireland), adding slight per-query TLS latency.
-- **Untouched dataset inconsistencies:** `data/twiggy_genie_v1/` intentionally preserves synthetic mismatches (`#5` Pune paneer biryani, `#6` missing "Spice House 7" + `R007` injection, `#10/#17/#24/#31/#38` zero soy-free Chinese dishes, `#15/#29` missing Delhi/Pune chicken biryani, `#20/#34` missing Mumbai/Hyderabad desserts `≤ ₹150`, `#40` missing Hyderabad egg fried rice, `#11/#18/#25/#32/#39` contextless "make it two", and restaurant-name/cuisine mismatches).
-- **LLM quotas & production latency:** Free-tier Gemini (`15 RPM / 250k TPM / 500 RPD`) and Groq daily quotas still apply. Both local (`15.85 s` avg) and deployed Railway (`44.57 s` avg) mixed-provider runs passed `40/40` with `0` violations; production latency and transient remote transport reliability remain areas to optimize (e.g., co-locating Railway and Supabase regions).
-- **Manual Vercel deploys if GitHub Login Connection is unlinked:** Connecting GitHub in Vercel enables automatic deploys on push; `VITE_*` variables are baked at Vite build time.
-- **Bundle size notice:** Vite prints a cosmetic `>500 kB` single-chunk warning on production build.
-
+- **Scalability:** In-memory SSE replay buffers and file-based rate limiting currently assume a single backend instance. Redis-based shared state would support horizontal scaling.
+- **Production latency:** Average response time is 44.57 seconds on Railway compared with 15.85 seconds locally. Co-locating backend and database infrastructure may improve performance.
+- **LLM provider quotas:** Gemini and Groq free-tier rate limits can affect availability during sustained usage.
+- **Dataset limitations:** The original synthetic dataset is preserved without modification. Missing or inconsistent catalogue entries are handled through verified alternatives or explicit refusals.
+- **Transport reliability:** Transient network interruptions were observed during remote evaluation, although all 40 scenarios passed.
+- **Frontend optimization:** Further code splitting could reduce the production bundle size and improve initial loading performance.
 ---
 
 ## Documentation
