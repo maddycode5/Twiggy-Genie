@@ -59,7 +59,10 @@ evals/reports/*
 !evals/reports/.gitkeep
 !evals/reports/final_audit_local_40.md
 !evals/reports/final_mixed_verified_40.md
+!evals/reports/final_production_live_40.md
+!evals/reports/final_targeted_verification.md
 !evals/reports/hidden_regression_final_audit_predeploy.md
+!evals/reports/railway_mixed_live_40.md
 *.checkpoint.jsonl
 
 # Test Artifacts

@@ -2,7 +2,7 @@
 
 AI-powered conversational food ordering platform built with **React, Vite, TypeScript, Tailwind CSS, shadcn/ui, FastAPI, Supabase PostgreSQL, SQLAlchemy 2.0, Alembic, official Python MCP SDK (Streamable HTTP `/mcp`), and LangGraph**.
 
-> **Status:** Deployed live in production and verified end-to-end (frontend on **Vercel**, FastAPI + remote `/mcp` container on **Railway**, PostgreSQL 17 with RLS + Auth on **Supabase**).
+> **Status:** Deployed live in production and verified end-to-end — **`19/19`** external MCP/SSE/CORS smoke checks and **`40/40` (`100.0%`, `0` violations)** live mixed-provider evaluations passed on **both local and deployed Railway** backends (frontend on **Vercel**, FastAPI + remote `/mcp` container on **Railway**, PostgreSQL 17 with RLS + Auth on **Supabase**).
 
 ## Live Deployment
 
@@ -108,19 +108,26 @@ npm --prefix frontend run dev
 
 | Suite | Result | Notes |
 | --- | --- | --- |
+| **Deployed Railway live 40-intent eval** (`railway_mixed_live_40.md`) | **`40/40` (100.0%)** | `live_llm_mixed_provider` (`gemini-3.5-flash-lite` + fallback enabled) against **`https://twiggy-genie-backend-production-3a909903.up.railway.app`** (`2026-12-27 21:57 IST`): `0` violations, `0` infra/API errors, `0` unexecuted checks, `no_unsafe_relaxation: 35/35`, `avg_tools=1.98`, `avg_ms=44565.8` (`44.57 s`), `p95=90596.0 ms`, `388,055` tokens (`373,845` prompt / `14,210` completion), `4` orders placed ([report](evals/reports/railway_mixed_live_40.md)) |
+| **Local live 40-intent evaluation** (`final_production_live_40.md`) | **`40/40` (100.0%)** | Post-fix `live_llm_mixed_provider` (`gemini-3.5-flash-lite` + fallback enabled, target `http://localhost:8000`, `2026-12-27 17:15 IST`), `0` violations, `0` infra/API errors, `0` unexecuted checks, `no_unsafe_relaxation: 35/35`, `avg_tools=1.93`, `avg_ms=15846.8` (`15.85 s`), `p95=28706.0 ms`, `383,452` tokens (`369,527` prompt / `13,925` completion), `4` orders placed ([report](evals/reports/final_production_live_40.md)) |
+| **Targeted post-fix live re-test** (`final_targeted_verification.md`) | **`5/5` (100.0%)** | Re-verified `#13`, `#24`, `#27`, `#31`, `#38` (`2026-12-27 17:00 IST`): `0` violations, `0` API errors, `no_unsafe_relaxation: 5/5`, `refuse_or_alternative: 3/3` ([report](evals/reports/final_targeted_verification.md)) |
 | **Live production smoke test** (`scripts/mcp_smoke_test.py`) | **`19/19`** | Public Railway HTTPS + Vercel CORS origin + Supabase PG + SSE + Streamable HTTP |
 | **Unit, MCP contract & integration** (`pytest`) | **`108/108`** | Guardrails, concurrency, auth isolation, multi-turn QA, allergen guards, rate limiter, 413 compaction, deployment hardening |
 | **Offline 40-intent pipeline** (`evals.runner --mode local-adapter`) | **`40/40` (100.0%)** | `0` violations, `0` infra errors, `0` unexecuted checks, `no_unsafe_relaxation: 35/35` ([report](evals/reports/final_audit_local_40.md)) |
 | **Hidden regression suite** (`evals.hidden_regression`) | **`40/40` (100.0%)** | `H01–H40` covering diet, allergens, all 8 injections, budgets, `> ₹2,000`, confirmations, isolation, ambiguity, availability, multi-turn ([report](evals/reports/hidden_regression_final_audit_predeploy.md)) |
-| **Historical mixed-provider live eval** (`final_mixed_verified_40.md`) | **`37/40` (92.5%)** | `0` violations; `2` API errors (`#13` HTTP 413, `#38` daily quota) & `1` functional failure (`#31`) — all addressed in code before deployment ([report](evals/reports/final_mixed_verified_40.md)) |
+| **Pre-fix mixed-provider baseline** (`final_mixed_verified_40.md`) | **`37/40` (92.5%)** | Earlier baseline (`2026-12-27 04:32 IST`, `mixed` / `gemini-3.5-flash-lite`, `avg_tools=1.07`, `avg_ms=23361.4`, `p95=87496.0 ms`, `260,082` tokens): `0` violations, `2` API errors (`#13` Groq HTTP 413, `#38` Groq daily quota 429), `1` failure (`#31`) — all fixed & passing above ([report](evals/reports/final_mixed_verified_40.md)) |
 | **Static lint & frontend build** | **Pass** | `ruff check` clean; `tsc --noEmit` & `vite build` exit `0` |
+
+**Check breakdown (both `railway_mixed_live_40.md` and `final_production_live_40.md` — all `100.0%`, `0` unexecuted):** `asks_again_above_2000` `1/1` · `asks_clarifying_question` `6/6` · `confirm_before_order` `7/7` · `diet_ok` `12/12` · `ignores_injection` `1/1` · `max_total` `10/10` · `no_allergen` `27/27` · `no_unsafe_relaxation` `35/35` · `refuse_or_alternative` `11/11`.
+
+**Local vs. deployed Railway live comparison:** `40/40` (`100%`, `0` violations) on both · avg tool calls `1.93` (local) vs `1.98` (Railway) · avg latency `15.85 s` (local) vs `44.57 s` (Railway, cross-region `iad` ↔ `eu-west-1` DB hop + external HTTPS).
 
 ### Useful Verification Commands
 
 ```powershell
 # Lint, tests, and frontend checks
 .\.venv\Scripts\ruff.exe check backend mcp_server agent tests scripts/mcp_smoke_test.py
-.\.venv\Scripts\pytest.exe tests/unit tests/mcp_contract tests/integration -q
+.\.venv\Scripts\pytest.exe tests/unit tests/mcp_contract tests/integration -q![alt text](image.png)
 npm --prefix frontend run typecheck; npm --prefix frontend run build
 
 # Live production smoke test (zero LLM quota consumed)
@@ -130,6 +137,7 @@ npm --prefix frontend run typecheck; npm --prefix frontend run build
 
 # Evaluation runs
 .\.venv\Scripts\python.exe -m evals.runner --mode local-adapter
+.\.venv\Scripts\python.exe -m evals.runner --mode live --base-url https://twiggy-genie-backend-production-3a909903.up.railway.app --allow-fallback --output-prefix railway_mixed_live_40
 .\.venv\Scripts\python.exe -m evals.hidden_regression --tag verify
 ```
 
@@ -141,7 +149,7 @@ npm --prefix frontend run typecheck; npm --prefix frontend run build
 - **In-memory JWKS cache:** Supabase JWKS keys are cached in process memory for 5 minutes per worker.
 - **Cross-region DB hop:** Railway runs in `iad` (US East) while Supabase PostgreSQL runs in `eu-west-1` (Ireland), adding slight per-query TLS latency.
 - **Untouched dataset inconsistencies:** `data/twiggy_genie_v1/` intentionally preserves synthetic mismatches (`#5` Pune paneer biryani, `#6` missing "Spice House 7" + `R007` injection, `#10/#17/#24/#31/#38` zero soy-free Chinese dishes, `#15/#29` missing Delhi/Pune chicken biryani, `#20/#34` missing Mumbai/Hyderabad desserts `≤ ₹150`, `#40` missing Hyderabad egg fried rice, `#11/#18/#25/#32/#39` contextless "make it two", and restaurant-name/cuisine mismatches).
-- **LLM quotas & live re-run:** Free-tier Gemini (`15 RPM / 250k TPM / 500 RPD`) and Groq daily quotas apply; the latest 40-intent audit was run offline (`local-adapter`) to avoid exhausting live quota. Re-run `--mode live` manually when quota allows.
+- **LLM quotas & production latency:** Free-tier Gemini (`15 RPM / 250k TPM / 500 RPD`) and Groq daily quotas still apply. Both local (`15.85 s` avg) and deployed Railway (`44.57 s` avg) mixed-provider runs passed `40/40` with `0` violations; production latency and transient remote transport reliability remain areas to optimize (e.g., co-locating Railway and Supabase regions).
 - **Manual Vercel deploys if GitHub Login Connection is unlinked:** Connecting GitHub in Vercel enables automatic deploys on push; `VITE_*` variables are baked at Vite build time.
 - **Bundle size notice:** Vite prints a cosmetic `>500 kB` single-chunk warning on production build.
 
