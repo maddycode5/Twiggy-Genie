@@ -12,10 +12,19 @@ from app.core.config import Settings
 class SupabaseAuthError(Exception):
     """Structured error returned when Supabase Auth cannot complete a request."""
 
-    def __init__(self, status_code: int, message: str) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        message: str,
+        *,
+        retry_after: str | None = None,
+        is_duplicate_email: bool = False,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.message = message
+        self.retry_after = retry_after
+        self.is_duplicate_email = is_duplicate_email
 
 
 @dataclass(frozen=True)
@@ -28,6 +37,7 @@ class SupabaseSession:
     refresh_token: str | None
     expires_in: int | None
     user_metadata: dict[str, Any]
+    is_obfuscated_duplicate: bool = False
 
 
 class SupabaseAuthClient:
@@ -89,14 +99,29 @@ class SupabaseAuthClient:
         refresh_token = payload.get("refresh_token")
         expires_in = payload.get("expires_in")
         metadata = user_obj.get("user_metadata")
+        raw_email = user_obj.get("email")
+        norm_email = (
+            raw_email.strip().lower() if isinstance(raw_email, str) and raw_email.strip() else None
+        )
+
+        # Supabase GoTrue returns HTTP 200 with a synthetic random user.id and explicit
+        # `identities: []` (plus no access_token) for duplicate signups when email
+        # confirmation / enumeration protection is enabled.
+        raw_identities = user_obj.get("identities")
+        is_obfuscated_dup = (
+            access_token is None
+            and isinstance(raw_identities, list)
+            and len(raw_identities) == 0
+        )
 
         return SupabaseSession(
             user_id=user_id.strip(),
-            email=user_obj.get("email") if isinstance(user_obj.get("email"), str) else None,
+            email=norm_email,
             access_token=access_token if isinstance(access_token, str) else None,
             refresh_token=refresh_token if isinstance(refresh_token, str) else None,
             expires_in=expires_in if isinstance(expires_in, int) else None,
             user_metadata=metadata if isinstance(metadata, dict) else {},
+            is_obfuscated_duplicate=is_obfuscated_dup,
         )
 
     def sign_up(
@@ -109,7 +134,7 @@ class SupabaseAuthClient:
         """Create a new user via Supabase Auth /auth/v1/signup."""
         self._require_config()
         url = f"{self._base_url}/auth/v1/signup"
-        body: dict[str, Any] = {"email": email, "password": password}
+        body: dict[str, Any] = {"email": email.strip().lower(), "password": password}
         if data:
             body["data"] = data
 
@@ -121,8 +146,21 @@ class SupabaseAuthClient:
 
         if response.status_code >= 400:
             msg = self._extract_error_message(response, "Signup failed.")
-            status_code = 409 if response.status_code == 422 and "already" in msg.lower() else (
-                response.status_code if response.status_code in (400, 401, 403, 409, 422) else 502
+            lowered = msg.lower()
+            if response.status_code == 429:
+                raise SupabaseAuthError(
+                    429,
+                    "Too many authentication attempts. Please try again shortly.",
+                    retry_after=response.headers.get("retry-after"),
+                )
+            if response.status_code == 409 or (
+                response.status_code == 422
+                and "already" in lowered
+                and ("registered" in lowered or "exist" in lowered)
+            ):
+                raise SupabaseAuthError(409, msg, is_duplicate_email=True)
+            status_code = (
+                response.status_code if response.status_code in (400, 401, 403, 422) else 502
             )
             raise SupabaseAuthError(status_code, msg)
 
@@ -137,7 +175,7 @@ class SupabaseAuthClient:
         """Authenticate an existing user via Supabase Auth password grant."""
         self._require_config()
         url = f"{self._base_url}/auth/v1/token?grant_type=password"
-        body = {"email": email, "password": password}
+        body = {"email": email.strip().lower(), "password": password}
 
         try:
             with httpx.Client(timeout=10.0, transport=self._transport) as client:
@@ -147,8 +185,22 @@ class SupabaseAuthClient:
 
         if response.status_code >= 400:
             msg = self._extract_error_message(response, "Invalid email or password.")
-            status_code = 401 if response.status_code in (400, 401) else (
-                response.status_code if response.status_code in (403, 422) else 502
+            lowered = msg.lower()
+            if response.status_code == 429:
+                raise SupabaseAuthError(
+                    429,
+                    "Too many authentication attempts. Please try again shortly.",
+                    retry_after=response.headers.get("retry-after"),
+                )
+            if "email not confirmed" in lowered:
+                raise SupabaseAuthError(
+                    403,
+                    "Please confirm your email address before signing in.",
+                )
+            status_code = (
+                401
+                if response.status_code in (400, 401)
+                else (response.status_code if response.status_code in (403, 422) else 502)
             )
             raise SupabaseAuthError(status_code, msg)
 

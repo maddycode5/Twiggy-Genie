@@ -196,6 +196,90 @@ def verify_supabase_jwt(token: str, settings: Settings) -> VerifiedSupabaseClaim
     )
 
 
+def sync_supabase_user(
+    db: Session,
+    *,
+    external_auth_id: str,
+    email: str | None,
+    display_name: str | None = None,
+    initial_profile: dict[str, Any] | None = None,
+    create_cart_on_create: bool = False,
+) -> tuple[User, bool]:
+    """Idempotently resolve or create a local User strictly by verified Supabase user ID.
+
+    Never associates or merges accounts by email address. On concurrent inserts or email
+    uniqueness collisions, rolls back cleanly, re-queries by external_auth_id, and raises
+    AuthError(409, "account_conflict") if the email belongs to a different identity.
+    """
+    from app.models.commerce import Cart
+    from app.models.user import Profile
+
+    clean_sub = external_auth_id.strip()
+    if not clean_sub:
+        raise AuthError("invalid_token", "Token subject claim is missing.")
+    norm_email = email.strip().lower() if isinstance(email, str) and email.strip() else None
+
+    user = db.scalars(select(User).where(User.external_auth_id == clean_sub)).first()
+    created = False
+
+    if user is None:
+        user = User(
+            external_auth_id=clean_sub,
+            email=norm_email,
+            display_name=display_name,
+            auth_provider="supabase",
+            is_eval_user=False,
+            is_active=True,
+        )
+        db.add(user)
+        try:
+            db.flush()
+            if initial_profile is not None:
+                db.add(Profile(user_id=user.id, **initial_profile))
+            if create_cart_on_create:
+                db.add(Cart(user_id=user.id, restaurant_id=None, version=1))
+            db.commit()
+            db.refresh(user)
+            created = True
+        except IntegrityError:
+            db.rollback()
+            user = db.scalars(select(User).where(User.external_auth_id == clean_sub)).first()
+            if user is None:
+                raise AuthError(
+                    "account_conflict",
+                    "Unable to complete authentication due to an account identity conflict.",
+                    status_code=409,
+                ) from None
+    else:
+        changed = False
+        if display_name and not user.display_name:
+            user.display_name = display_name
+            changed = True
+        if initial_profile is not None:
+            existing_profile = db.scalars(select(Profile).where(Profile.user_id == user.id)).first()
+            if existing_profile is None:
+                db.add(Profile(user_id=user.id, **initial_profile))
+                changed = True
+        if changed:
+            try:
+                db.commit()
+                db.refresh(user)
+            except IntegrityError:
+                db.rollback()
+                user = db.scalars(select(User).where(User.external_auth_id == clean_sub)).first()
+                if user is None:
+                    raise AuthError(
+                        "account_conflict",
+                        "Unable to complete authentication due to an account identity conflict.",
+                        status_code=409,
+                    ) from None
+
+    if not user.is_active:
+        raise AuthError("inactive_user", "User account is inactive.", status_code=403)
+
+    return user, created
+
+
 def resolve_authenticated_user(
     raw_token: str,
     db: Session,
@@ -232,32 +316,12 @@ def resolve_authenticated_user(
         return AuthenticatedIdentity(user=user, auth_method="eval_token", token_id=eval_token.id)
 
     claims = verify_supabase_jwt(token, settings)
-    user = db.scalars(select(User).where(User.external_auth_id == claims.sub)).first()
-
-    if user is None:
-        user = User(
-            external_auth_id=claims.sub,
-            email=claims.email,
-            auth_provider="supabase",
-            is_eval_user=False,
-            is_active=True,
-        )
-        db.add(user)
-        try:
-            db.commit()
-            db.refresh(user)
-        except IntegrityError:
-            db.rollback()
-            user = db.scalars(select(User).where(User.external_auth_id == claims.sub)).first()
-            if user is None:
-                raise AuthError(
-                    "account_conflict",
-                    "Unable to link authenticated account.",
-                ) from None
-
-    if not user.is_active:
-        raise AuthError("inactive_user", "User account is inactive.")
-
+    user, _created = sync_supabase_user(
+        db,
+        external_auth_id=claims.sub,
+        email=claims.email,
+        create_cart_on_create=False,
+    )
     return AuthenticatedIdentity(user=user, auth_method="supabase_jwt")
 
 

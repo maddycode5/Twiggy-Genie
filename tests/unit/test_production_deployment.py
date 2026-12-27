@@ -105,6 +105,9 @@ def test_logging_redaction_and_format_resolution(caplog) -> None:
         database_url="postgresql://u:p@localhost:5432/db",
     )
     twiggy_logger = logging.getLogger("twiggy")
+    http_logger = logging.getLogger("twiggy.http")
+    twiggy_logger.disabled = False
+    http_logger.disabled = False
     twiggy_logger.addHandler(caplog.handler)
     try:
         with caplog.at_level(logging.WARNING, logger="twiggy.http"):

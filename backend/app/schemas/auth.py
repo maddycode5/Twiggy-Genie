@@ -102,7 +102,8 @@ class AuthResponse(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_in: int | None = None
     requires_email_confirmation: bool = False
-    user: UserResponse
+    message: str | None = None
+    user: UserResponse | None = None
     profile: ProfileResponse | None = None
 
 

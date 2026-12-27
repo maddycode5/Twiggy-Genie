@@ -27,7 +27,8 @@ export interface AuthResponse {
   token_type: "bearer";
   expires_in: number | null;
   requires_email_confirmation: boolean;
-  user: UserInfo;
+  message?: string | null;
+  user: UserInfo | null;
   profile: UserProfile | null;
 }
 

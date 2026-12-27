@@ -64,8 +64,8 @@ export function AuthScreen({
 
       if (mode === "login") {
         const res = await api.login(email.trim(), password);
-        if (!res.access_token) {
-          throw new Error("Login did not return an access token.");
+        if (!res.access_token || !res.user) {
+          throw new Error("Login did not return an authenticated session.");
         }
         onAuthenticated({
           token: res.access_token,
@@ -86,8 +86,11 @@ export function AuthScreen({
         address_line: address.trim() || undefined,
         default_budget: parsedBudget && parsedBudget > 0 ? parsedBudget : null,
       });
-      if (res.requires_email_confirmation || !res.access_token) {
-        setInfo("Account created! Confirm your email address, then sign in.");
+      if (res.requires_email_confirmation || !res.access_token || !res.user) {
+        setInfo(
+          res.message ||
+            "If this email is available, please check your inbox to confirm your account before signing in."
+        );
         setMode("login");
         return;
       }
